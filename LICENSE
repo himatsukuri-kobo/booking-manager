@@ -20,6 +20,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
----
-写真（src/BookingManager/wwwroot/images/ の JPEG）はこのライセンスの対象外です。
-各写真のライセンス（CC0・CC BY）と出典は docs/image-credits.md を見てください。
