@@ -1,0 +1,226 @@
+@page
+@model BookingManager.Pages.Admin.Channels.IndexModel
+@using BookingManager.Services.Channels
+@{
+    ViewData["Title"] = "外部サイト連携";
+    var enabled = Model.Channels.Where(c => c.Enabled).ToList();
+}
+
+<div class="page-head">
+    <h1>@ViewData["Title"]</h1>
+    <div class="head-actions">
+        <a class="btn btn-ghost" asp-page="/Admin/Report">経路ごとの集計</a>
+        <a class="btn btn-ghost" asp-page="Settings">連携の設定</a>
+    </div>
+</div>
+
+<p class="muted small">
+    ホットペッパービューティー・楽天ビューティの予約を、<strong>お店に届く通知メールから取り込んで</strong>、自社サイト・電話の予約と同じ台帳で管理します。
+    外部サイトの枠を自動で閉じるには、各サービスとの提携（公式の連携）が必要です。それまでは「閉じる枠」の一覧を見て、外部サイトの管理画面で閉じてください。
+    デモで使う通知メールは<strong>架空の書式</strong>です。
+</p>
+
+<div class="channel-cards">
+    @foreach (var c in Model.Channels)
+    {
+        <a class="panel channel-card @(c.Enabled ? "" : "is-off")" asp-page="Settings" asp-fragment="ch-@c.Source">
+            <div class="channel-card-head">
+                <span class="src src-@c.Source.ToString().ToLowerInvariant()">@SlotSyncService.ShortName(c.Source)</span>
+                <strong>@SlotSyncService.ChannelName(c.Source)</strong>
+                <span class="badge @(c.Enabled ? "badge-ok" : "badge-muted")">@(c.Enabled ? "つないでいる" : "止めている")</span>
+            </div>
+            @if (c.Enabled)
+            {
+                <dl class="mini-dl">
+                    <dt>取り込み</dt><dd>@(c.ImportMode == ChannelImportMode.Imap ? "メールボックスから自動（IMAP）" : "通知メールを貼り付け")</dd>
+                    <dt>枠を閉じる</dt><dd>@(c.CloseMode == ChannelCloseMode.Simulated ? "自動（デモ）" : "手作業（一覧を見て閉じる）")</dd>
+                    <dt>最後の取り込み</dt><dd>@(c.LastImportedAt is { } t ? $"{Fmt.Date(t)} {Fmt.Time(t)}" : "まだありません")</dd>
+                </dl>
+                @if (c.LastError is not null)
+                {
+                    <p class="small error-text">⚠ @(c.LastErrorAt is { } e ? $"{Fmt.Date(e)} {Fmt.Time(e)}" : "") @c.LastError</p>
+                }
+            }
+        </a>
+    }
+</div>
+
+@if (enabled.Count == 0)
+{
+    <p class="empty">外部サイトとの連携は止まっています。<a asp-page="Settings">連携の設定</a>から「つなぐ」にしてください。</p>
+}
+else
+{
+    @if (Model.NeedsAttention.Count > 0)
+    {
+        <section class="panel attention" id="attention">
+            <h2>⚠ 要確認 <span class="count-pill">@Model.NeedsAttention.Count</span></h2>
+            <p class="muted small">外部サイトで確定した予約が、自社の予約と重なったなどの理由で、台帳に入れられなかったものです。外部サイトでは予約が確定しているので、お客さまへの連絡か、担当・時間の調整をしてください。</p>
+            <ul class="plain-list">
+                @foreach (var l in Model.NeedsAttention)
+                {
+                    var parsed = ChannelMailParser.Parse(l.RawText, l.ReceivedAt, l.Source);
+                    <li class="attention-row">
+                        <span class="src src-@l.Source.ToString().ToLowerInvariant()">@SlotSyncService.ShortName(l.Source)</span>
+                        <span class="grow">
+                            <strong>@(parsed.Start is { } ps ? $"{Fmt.Date(ps)} {Fmt.Time(ps)}〜" : "") @parsed.CustomerName 様</strong>
+                            <span class="muted small">@parsed.MenuName@(parsed.StaffName is null ? "" : "・指名 " + parsed.StaffName)（予約番号 @l.ExternalId）</span>
+                            <span class="small">@l.Message</span>
+                        </span>
+                        <span class="row-actions">
+                            <a class="btn btn-ghost btn-sm" asp-page="/Admin/NewReservation" asp-route-date="@(parsed.Start is { } d ? Fmt.Iso(DateOnly.FromDateTime(d)) : null)">空きを見て入れる</a>
+                            <form method="post" asp-page-handler="Resolve" asp-route-id="@l.Id"><button type="submit" class="btn btn-ghost btn-sm">対応済みにする</button></form>
+                        </span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <section class="panel" id="tasks">
+        <h2>外部サイトで閉じる・開ける枠 <span class="count-pill">@Model.PendingTasks.Count</span></h2>
+        <p class="muted small">ほかの経路（自社サイト・電話・もう一方の外部サイト）で予約が入った・空いた枠です。外部サイトの管理画面で同じ枠を閉じる（開ける）と、二重予約を防げます。済んだら「済み」を押してください。</p>
+        @if (Model.PendingTasks.Count == 0)
+        {
+            <p class="muted">いまやることはありません。</p>
+        }
+        else
+        {
+            @foreach (var group in Model.PendingTasks.GroupBy(t => t.Channel))
+            {
+                <div class="task-group">
+                    <div class="task-group-head">
+                        <span class="src src-@group.Key.ToString().ToLowerInvariant()">@SlotSyncService.ShortName(group.Key)</span>
+                        <strong>@SlotSyncService.ChannelName(group.Key)で</strong>
+                        <form method="post" asp-page-handler="AllDone" asp-route-channel="@group.Key" onsubmit="return confirm('@SlotSyncService.ChannelName(group.Key)の @group.Count() 件をすべて済みにしますか？');">
+                            <button type="submit" class="link-button small">すべて済みにする</button>
+                        </form>
+                    </div>
+                    <ul class="task-list">
+                        @foreach (var t in group)
+                        {
+                            <li>
+                                <span class="badge @(t.Action == SyncAction.Close ? "badge-warn" : "badge-info")">@(t.Action == SyncAction.Close ? "閉じる" : "開ける")</span>
+                                <span class="grow"><strong>@Fmt.Date(t.StartAt) @Fmt.Range(t.StartAt, t.EndAt)</strong> <span class="muted small">@t.MenuName@(t.StaffName is null ? "" : "・" + t.StaffName)</span></span>
+                                <form method="post" asp-page-handler="TaskDone" asp-route-id="@t.Id"><button type="submit" class="btn btn-ghost btn-sm">済み</button></form>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+        }
+        @if (Model.RecentAutoTasks.Count > 0)
+        {
+            <details class="small">
+                <summary>自動で閉じた枠（デモ）を見る</summary>
+                <ul class="task-list">
+                    @foreach (var t in Model.RecentAutoTasks)
+                    {
+                        <li>
+                            <span class="src src-@t.Channel.ToString().ToLowerInvariant()">@SlotSyncService.ShortName(t.Channel)</span>
+                            <span class="badge badge-muted">@(t.Action == SyncAction.Close ? "閉じた" : "開けた")（デモ）</span>
+                            <span class="grow">@Fmt.Date(t.StartAt) @Fmt.Range(t.StartAt, t.EndAt) <span class="muted">@t.MenuName</span></span>
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+    </section>
+
+    <section class="panel" id="import">
+        <h2>通知メールを取り込む</h2>
+        <form method="post" class="form" novalidate>
+            <div class="field-row">
+                <div class="field">
+                    <label for="MailSource">予約サイト</label>
+                    <select id="MailSource" name="MailSource">
+                        <option value="">メールから判断する</option>
+                        @foreach (var c in enabled)
+                        {
+                            <option value="@c.Source" selected="@(Model.MailSource == c.Source)">@SlotSyncService.ChannelName(c.Source)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="field">
+                <label for="MailText">通知メールの本文（件名も一緒に貼り付けてかまいません）</label>
+                <textarea id="MailText" name="MailText" rows="7" placeholder="例）■予約番号：BE12345678&#10;■お客様名：山田 花子 様&#10;■来店日時：2026年12月5日(土) 14:00&#10;■メニュー：カット&#10;■スタッフ：佐伯 れん">@Model.MailText</textarea>
+                <span class="hint">「予約番号」「来店日時」「メニュー」「スタッフ」「お客様名」などの項目名で読み取ります。新規・キャンセル・変更のメールに対応しています。</span>
+            </div>
+            <div class="actions">
+                <button type="submit" asp-page-handler="Import" class="btn btn-primary">取り込む</button>
+                <button type="submit" asp-page-handler="Preview" class="btn btn-ghost">取り込みテスト（読み取るだけ）</button>
+            </div>
+        </form>
+
+        @if (Model.PreviewError is not null)
+        {
+            <div class="alert alert-error">@Model.PreviewError</div>
+        }
+        @if (Model.Preview is { } p)
+        {
+            <div class="preview">
+                <h3>読み取った内容（まだ取り込んでいません）</h3>
+                <dl class="mini-dl">
+                    <dt>種類</dt><dd>@(p.Kind switch { ExternalMailKind.Cancel => "キャンセル", ExternalMailKind.Change => "日時の変更", _ => "新規の予約" })</dd>
+                    <dt>予約サイト</dt><dd>@(p.Source is { } s ? SlotSyncService.ChannelName(s) : "（分かりません）")</dd>
+                    <dt>予約番号</dt><dd>@(p.ExternalId ?? "—")</dd>
+                    <dt>来店日時</dt><dd>@(p.Start is { } st ? $"{Fmt.FullDate(st)} {Fmt.Time(st)}" : "—")</dd>
+                    <dt>メニュー</dt><dd>@(p.MenuName ?? "—")@(p.DurationMinutes is { } dm ? $"（{dm}分）" : "")</dd>
+                    <dt>スタッフ</dt><dd>@(p.StaffName ?? "指名なし")</dd>
+                    <dt>お客様名</dt><dd>@(p.CustomerName ?? "—")</dd>
+                    <dt>電話番号</dt><dd>@(p.Phone ?? "—")</dd>
+                    <dt>金額</dt><dd>@(p.Price is { } pr ? Fmt.Yen(pr) : "—")</dd>
+                </dl>
+                @if (p.Missing.Count > 0)
+                {
+                    <p class="error-text small">読み取れなかった項目: @string.Join("・", p.Missing)。この書式のままでは取り込めません。</p>
+                }
+                else
+                {
+                    <p class="small ok-text">✓ 取り込める形です。</p>
+                }
+            </div>
+        }
+
+        <div class="demo-box">
+            <strong>お試しの取り込み（デモ）</strong>
+            <span class="muted small">空いている枠に、架空の通知メールを作って取り込みます。取り込むと、もう一方のサイトで「閉じる枠」ができます。</span>
+            <div class="actions">
+                @foreach (var c in enabled)
+                {
+                    <form method="post" asp-page-handler="Demo" asp-route-source="@c.Source">
+                        <button type="submit" class="btn btn-ghost btn-sm">@SlotSyncService.ChannelName(c.Source)から予約が来たことにする</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </section>
+
+    <section class="panel" id="log">
+        <h2>取り込みの記録</h2>
+        @if (Model.Logs.Count == 0)
+        {
+            <p class="muted">まだありません。</p>
+        }
+        else
+        {
+            <ul class="log-list">
+                @foreach (var l in Model.Logs)
+                {
+                    <li>
+                        <details>
+                            <summary>
+                                <span class="src src-@l.Source.ToString().ToLowerInvariant()">@SlotSyncService.ShortName(l.Source)</span>
+                                <span class="badge @IndexModel.ResultBadge(l.Result)">@IndexModel.ResultName(l.Result)</span>
+                                <span class="muted small">@Fmt.Date(l.ReceivedAt) @Fmt.Time(l.ReceivedAt)</span>
+                                <span class="log-msg">@l.Message</span>
+                            </summary>
+                            <pre class="mail-body">@l.RawText</pre>
+                        </details>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}

@@ -1,0 +1,29 @@
+@page
+@model BookingManager.Pages.Account.LoginModel
+@{
+    ViewData["Title"] = "管理者ログイン";
+}
+
+<div class="narrow">
+    <h1>@ViewData["Title"]</h1>
+    <form method="post" class="card form" novalidate>
+        <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+        <div class="field">
+            <label asp-for="Input.Email"></label>
+            <input asp-for="Input.Email" type="email" autocomplete="username" />
+            <span asp-validation-for="Input.Email" class="error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Input.Password"></label>
+            <input asp-for="Input.Password" autocomplete="current-password" />
+            <span asp-validation-for="Input.Password" class="error"></span>
+        </div>
+        <div class="actions">
+            <button type="submit" class="btn btn-primary btn-lg">ログイン</button>
+        </div>
+    </form>
+    @if (Model.ShowDemoHint)
+    {
+        <p class="muted small center">デモ用: admin@example.com ／ Demo-2026!</p>
+    }
+</div>

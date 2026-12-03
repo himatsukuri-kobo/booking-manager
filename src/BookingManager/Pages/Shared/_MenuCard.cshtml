@@ -1,0 +1,25 @@
+@model Menu
+@* メニューのカード（トップページとメニュー選択で使う） *@
+<a class="menu-card" asp-page="/Book/Index" asp-route-menuId="@Model.Id">
+    @if (!string.IsNullOrEmpty(Model.ImagePath))
+    {
+        <span class="menu-card-photo" style="background-image:url('@Model.ImagePath')" role="img" aria-label="@Model.Name のイメージ写真"></span>
+    }
+    <span class="menu-card-body">
+        <span class="menu-card-head">
+            <strong class="menu-card-name">@Model.Name</strong>
+            <span class="price">@Fmt.Yen(Model.Price)</span>
+        </span>
+        @if (!string.IsNullOrEmpty(Model.Description))
+        {
+            <span class="menu-card-desc">@Model.Description</span>
+        }
+        <span class="menu-card-foot">
+            <span class="tags">
+                <span class="tag">@(Model.DurationMinutes)分</span>
+                @if (Model.IsGroup) { <span class="tag tag-accent">定員@(Model.Capacity)名</span> } else { <span class="tag">マンツーマン</span> }
+            </span>
+            <span class="go">空きを見る →</span>
+        </span>
+    </span>
+</a>

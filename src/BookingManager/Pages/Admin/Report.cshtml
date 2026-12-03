@@ -1,0 +1,63 @@
+@page
+@model BookingManager.Pages.Admin.ReportModel
+@using BookingManager.Services.Channels
+@{
+    ViewData["Title"] = "経路ごとの集計";
+    var prev = Model.FirstDay.AddMonths(-1).ToString("yyyy-MM");
+    var next = Model.FirstDay.AddMonths(1).ToString("yyyy-MM");
+    var maxSales = Math.Max(1, Model.Rows.Max(r => r.Sales));
+}
+
+<div class="page-head">
+    <h1>@(Model.FirstDay.Year)年@(Model.FirstDay.Month)月の予約経路</h1>
+    <div class="month-nav">
+        <a class="btn btn-ghost btn-sm" asp-route-month="@prev">← 前の月</a>
+        <a class="btn btn-ghost btn-sm" asp-route-month="">今月</a>
+        <a class="btn btn-ghost btn-sm" asp-route-month="@next">次の月 →</a>
+    </div>
+</div>
+
+<div class="stats">
+    <div class="stat"><span class="label">予約（キャンセルを除く）</span><span class="value">@Model.TotalCount<small>件</small></span></div>
+    <div class="stat"><span class="label">売上見込み</span><span class="value">@Model.TotalSales.ToString("N0")<small>円</small></span></div>
+    <div class="stat"><span class="label">外部サイトの手数料の目安</span><span class="value">@Model.TotalCommission.ToString("N0")<small>円</small></span></div>
+    <div class="stat"><span class="label">手取りの目安</span><span class="value">@((Model.TotalSales - Model.TotalCommission).ToString("N0"))<small>円</small></span></div>
+</div>
+
+<section class="panel">
+    <h2>経路ごとの売上見込み</h2>
+    <div class="bar-chart" role="img" aria-label="予約経路ごとの売上見込みの棒グラフ。数字は下の表にもあります。">
+        @foreach (var r in Model.Rows)
+        {
+            var pct = r.Sales * 100.0 / maxSales;
+            <div class="bar-row" title="@SlotSyncService.ChannelName(r.Source): @(r.Count)件・@r.Sales.ToString("N0")円">
+                <span class="bar-label"><span class="src src-@r.Source.ToString().ToLowerInvariant()">@SlotSyncService.ShortName(r.Source)</span> @SlotSyncService.ChannelName(r.Source)</span>
+                <span class="bar-track"><span class="bar-fill" style="width:@(pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span></span>
+                <span class="bar-value">@r.Sales.ToString("N0")円</span>
+            </div>
+        }
+    </div>
+</section>
+
+<div class="table-wrap">
+    <table class="table responsive">
+        <thead>
+            <tr><th>経路</th><th class="num">予約</th><th class="num">キャンセル</th><th class="num">売上見込み</th><th class="num">手数料率</th><th class="num">手数料の目安</th><th class="num">手取りの目安</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr>
+                    <td data-label="経路">@SlotSyncService.ChannelName(r.Source)</td>
+                    <td data-label="予約" class="num">@(r.Count)件</td>
+                    <td data-label="キャンセル" class="num">@(r.Cancelled)件</td>
+                    <td data-label="売上見込み" class="num">@r.Sales.ToString("N0")円</td>
+                    <td data-label="手数料率" class="num">@(r.CommissionPercent > 0 ? r.CommissionPercent.ToString("0.#") + "%" : "—")</td>
+                    <td data-label="手数料の目安" class="num">@(r.Commission > 0 ? r.Commission.ToString("N0") + "円" : "—")</td>
+                    <td data-label="手取りの目安" class="num"><strong>@r.Net.ToString("N0")円</strong></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<p class="muted small">その月に来店予定の予約で数えています（売上はメニューの料金 × 人数）。外部サイトの手数料は「連携の設定」で入れた率からの目安で、実際の請求とは違うことがあります。デモの手数料率は仮の値です。</p>

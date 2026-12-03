@@ -1,0 +1,28 @@
+@page
+@inject AvailabilityService Availability
+@{
+    var settings = await Availability.GetSettingsAsync();
+    ViewData["Title"] = "写真の出典";
+    var credits = ImageCredits.ByTheme.GetValueOrDefault(settings.Theme) ?? [];
+}
+
+<div class="flow">
+    <h1 class="flow-title">@ViewData["Title"]</h1>
+    <p class="muted">このサイト（予約管理ツールのデモ）では、Wikimedia Commons の、商用でも使えるライセンスの写真を使っています。お店・人物とは関係ありません。</p>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>写真</th><th>撮影者</th><th>ライセンス</th></tr></thead>
+            <tbody>
+                @foreach (var c in credits)
+                {
+                    <tr>
+                        <td><a href="@c.Url" target="_blank" rel="noopener">@c.Title</a></td>
+                        <td>@c.Artist</td>
+                        <td>@c.License</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="muted small">CC BY: <a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener">クリエイティブ・コモンズ 表示</a> ／ CC0: <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.ja" target="_blank" rel="noopener">パブリック・ドメイン提供</a>。写真は幅を縮めています。</p>
+</div>

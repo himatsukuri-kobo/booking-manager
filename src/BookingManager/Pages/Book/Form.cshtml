@@ -1,0 +1,129 @@
+@page
+@model BookingManager.Pages.Book.FormModel
+@{
+    var changing = Model.ChangingReservation;
+    ViewData["Title"] = changing is not null ? "変更内容の確認" : Model.IsReview ? "ご予約内容の確認" : "お客さま情報の入力";
+    var menu = Model.Menu!;
+    var end = Model.Start.AddMinutes(menu.DurationMinutes);
+    var label = Model.Settings.StaffLabel;
+    var backDate = Fmt.Iso(DateOnly.FromDateTime(Model.Start));
+}
+
+<div class="flow">
+    @if (changing is null)
+    {
+        <ol class="steps">
+            <li class="done"><span>1</span>メニュー</li>
+            <li class="done"><span>2</span>日時</li>
+            <li class="current"><span>3</span>お客さま情報</li>
+            <li><span>4</span>完了</li>
+        </ol>
+    }
+
+    <h1 class="flow-title">@ViewData["Title"]</h1>
+
+    <div class="summary-card">
+        <dl>
+            @if (changing is not null)
+            {
+                <dt>いまの日時</dt><dd class="muted"><s>@Fmt.FullDate(changing.StartAt) @Fmt.Range(changing.StartAt, changing.EndAt)</s></dd>
+                <dt>新しい日時</dt><dd><strong class="big">@Fmt.FullDate(Model.Start) @Fmt.Range(Model.Start, end)</strong></dd>
+            }
+            else
+            {
+                <dt>日時</dt><dd><strong class="big">@Fmt.FullDate(Model.Start) @Fmt.Range(Model.Start, end)</strong></dd>
+            }
+            <dt>メニュー</dt><dd>@menu.Name（@(menu.DurationMinutes)分）</dd>
+            @if (Model.Staff is not null)
+            {
+                <dt>@label</dt><dd><span class="avatar avatar-sm" style="@StaffView.AvatarStyle(Model.Staff)" aria-hidden="true">@Model.Staff.Initial</span> @Model.Staff.Name（ご指名）</dd>
+            }
+            else if (menu.AllowNomination)
+            {
+                <dt>@label</dt><dd class="muted">指名なし（当日、空いている@(label)がご案内します）</dd>
+            }
+            <dt>料金</dt><dd>@Fmt.Yen(menu.Price)（当日お支払い）</dd>
+        </dl>
+        <a class="text-link small" asp-page="/Book/Index" asp-route-menuId="@menu.Id" asp-route-staffId="@Model.StaffId" asp-route-date="@backDate" asp-route-change="@Model.Change">日時を選び直す</a>
+    </div>
+
+    @if (Model.Error is not null)
+    {
+        <div class="alert alert-error" role="alert">
+            @Model.Error
+            <div><a asp-page="/Book/Index" asp-route-menuId="@menu.Id" asp-route-staffId="@Model.StaffId" asp-route-date="@backDate" asp-route-change="@Model.Change">空き時間を選び直す →</a></div>
+        </div>
+    }
+
+    <form method="post" class="form-card" novalidate>
+        <input type="hidden" asp-for="MenuId" />
+        <input type="hidden" name="Start" value="@Fmt.Iso(Model.Start)" />
+        <input type="hidden" asp-for="StaffId" />
+        <input type="hidden" asp-for="Change" />
+
+        @if (changing is not null)
+        {
+            <p>この日時に変更してよろしければ「日時を変更する」を押してください。@(string.IsNullOrEmpty(changing.Email) ? "" : "変更の確認メールをお送りします。")</p>
+            <div class="actions">
+                <button type="submit" asp-page-handler="Change" class="btn btn-primary btn-lg">日時を変更する</button>
+                <a class="btn btn-ghost" asp-page="/Book/Manage" asp-route-t="@Model.Change">やめる</a>
+            </div>
+        }
+        else if (Model.IsReview)
+        {
+            <input type="hidden" asp-for="Input.Name" />
+            <input type="hidden" asp-for="Input.Phone" />
+            <input type="hidden" asp-for="Input.Email" />
+            <input type="hidden" asp-for="Input.Note" />
+            <dl class="review">
+                <dt>お名前</dt><dd>@Model.Input.Name 様</dd>
+                <dt>電話番号</dt><dd>@Model.Input.Phone</dd>
+                <dt>メールアドレス</dt><dd>@(Model.Input.Email ?? "（なし）")</dd>
+                <dt>ご要望・ご質問</dt><dd class="pre">@(string.IsNullOrEmpty(Model.Input.Note) ? "（なし）" : Model.Input.Note)</dd>
+            </dl>
+            <p class="muted small">
+                @if (Model.Input.Email is not null)
+                {
+                    <span>予約が確定すると、確認メールと前日のお知らせメールをお送りします。</span>
+                }
+                else
+                {
+                    <span>メールアドレスがないため、確認メールはお送りしません。予約番号を控えておいてください。</span>
+                }
+            </p>
+            <div class="actions">
+                <button type="submit" asp-page-handler="Submit" class="btn btn-primary btn-lg">予約を確定する</button>
+                <button type="submit" asp-page-handler="Edit" class="btn btn-ghost">修正する</button>
+            </div>
+        }
+        else
+        {
+            <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+            <div class="field">
+                <label asp-for="Input.Name">@Html.DisplayNameFor(m => m.Input.Name)<span class="req">必須</span></label>
+                <input asp-for="Input.Name" autocomplete="name" placeholder="例）山田 花子" required maxlength="50" />
+                <span asp-validation-for="Input.Name" class="error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Phone">@Html.DisplayNameFor(m => m.Input.Phone)<span class="req">必須</span></label>
+                <input asp-for="Input.Phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="例）090-1234-5678" required maxlength="20" />
+                <span class="hint">予約の確認・変更のときに使います。</span>
+                <span asp-validation-for="Input.Phone" class="error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Email">@Html.DisplayNameFor(m => m.Input.Email)<span class="opt">任意</span></label>
+                <input asp-for="Input.Email" type="email" inputmode="email" autocomplete="email" placeholder="例）hanako@example.com" maxlength="100" />
+                <span class="hint">入れると、予約の確認メールと前日のお知らせが届きます。</span>
+                <span asp-validation-for="Input.Email" class="error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Input.Note">@Html.DisplayNameFor(m => m.Input.Note)<span class="opt">任意</span></label>
+                <textarea asp-for="Input.Note" rows="3" maxlength="500" placeholder="はじめての方、気になることがある方はお知らせください"></textarea>
+                <span asp-validation-for="Input.Note" class="error"></span>
+            </div>
+            <div class="actions">
+                <button type="submit" asp-page-handler="Review" class="btn btn-primary btn-lg">確認画面へ進む</button>
+            </div>
+        }
+    </form>
+</div>

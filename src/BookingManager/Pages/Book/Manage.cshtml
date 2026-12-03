@@ -1,0 +1,89 @@
+@page
+@model BookingManager.Pages.Book.ManageModel
+@{
+    ViewData["Title"] = "予約の確認・変更";
+    var r = Model.Reservation;
+    var label = Model.Settings.StaffLabel;
+}
+
+<div class="flow">
+    <h1 class="flow-title">@ViewData["Title"]</h1>
+
+    @if (Model.Error is not null)
+    {
+        <div class="alert alert-error" role="alert">@Model.Error</div>
+    }
+
+    @if (r is null)
+    {
+        <form method="post" asp-page-handler="Lookup" class="form-card" novalidate>
+            <p>ご予約のときにお知らせした<strong>予約番号</strong>と、<strong>電話番号</strong>を入れてください。</p>
+            <div class="field">
+                <label for="Code">予約番号</label>
+                <input id="Code" name="Code" value="@Model.Code" placeholder="例）K7M2-Q9XA" autocomplete="off" autocapitalize="characters" maxlength="12" required class="mono" />
+            </div>
+            <div class="field">
+                <label for="Phone">電話番号</label>
+                <input id="Phone" name="Phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="例）090-1234-5678" maxlength="20" required />
+            </div>
+            <div class="actions">
+                <button type="submit" class="btn btn-primary btn-lg">予約を確認する</button>
+            </div>
+            <p class="muted small">予約番号がわからないときは、お電話（@Model.Settings.Phone）でお問い合わせください。</p>
+        </form>
+    }
+    else
+    {
+        <div class="summary-card @(r.IsCancelled ? "is-cancelled" : "")">
+            @if (r.IsCancelled)
+            {
+                <p class="badge badge-muted">キャンセル済み</p>
+            }
+            <dl>
+                <dt>予約番号</dt><dd class="code">@r.Code</dd>
+                <dt>日時</dt><dd><strong class="big">@Fmt.FullDate(r.StartAt) @Fmt.Range(r.StartAt, r.EndAt)</strong></dd>
+                <dt>メニュー</dt><dd>@r.Menu?.Name</dd>
+                @if (r.Staff is not null)
+                {
+                    <dt>@label</dt><dd><span class="avatar avatar-sm" style="@StaffView.AvatarStyle(r.Staff)" aria-hidden="true">@r.Staff.Initial</span> @r.Staff.Name@(r.StaffRequested ? "（ご指名）" : "")</dd>
+                }
+                <dt>お名前</dt><dd>@r.CustomerName 様</dd>
+            </dl>
+        </div>
+
+        @if (!r.IsCancelled && r.IsExternal)
+        {
+            <div class="info-card">
+                <h2>変更・キャンセル</h2>
+                <p>このご予約は<strong>@BookingManager.Services.Channels.SlotSyncService.ChannelName(r.Source)</strong>から承りました。変更・キャンセルは、ご予約いただいたサイトからお願いします。</p>
+                <p class="muted small">お急ぎの場合はお電話（@Model.Settings.Phone）でもお受けします。</p>
+            </div>
+        }
+        else if (!r.IsCancelled)
+        {
+            @if (Model.CanChange)
+            {
+                <div class="info-card">
+                    <h2>変更・キャンセル</h2>
+                    <p class="muted small">@Fmt.Date(Model.Deadline) @Fmt.Time(Model.Deadline) まで、ご自身で変更・キャンセルできます。</p>
+                    <div class="actions">
+                        <a class="btn btn-primary" asp-page="/Book/Index" asp-route-change="@Model.T" asp-route-staffId="@(r.StaffRequested ? r.StaffId : null)">日時を変更する</a>
+                        <form method="post" asp-page-handler="Cancel" asp-route-t="@Model.T" onsubmit="return confirm('このご予約をキャンセルしますか？');">
+                            <button type="submit" class="btn btn-danger-ghost">キャンセルする</button>
+                        </form>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="info-card">
+                    <h2>変更・キャンセル</h2>
+                    <p>ご自身で変更・キャンセルできる時間（@Fmt.Date(Model.Deadline) @Fmt.Time(Model.Deadline) まで）を過ぎました。お手数ですが、お電話でご連絡ください。</p>
+                    <p><a class="btn btn-ghost" href="tel:@Model.Settings.Phone">📞 @Model.Settings.Phone に電話する</a></p>
+                </div>
+            }
+        }
+
+        <p class="center"><a class="text-link" asp-page="/Index">トップに戻る</a></p>
+    }
+</div>

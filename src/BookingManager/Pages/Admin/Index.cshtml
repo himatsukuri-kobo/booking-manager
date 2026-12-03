@@ -1,0 +1,61 @@
+@page
+@model BookingManager.Pages.Admin.IndexModel
+@{
+    ViewData["Title"] = "ホーム";
+}
+
+<div class="page-head">
+    <h1>@Fmt.Date(Model.Today) の予約</h1>
+    <div class="head-actions">
+        <a class="btn btn-ghost" asp-page="/Admin/Mails">✉ 送信したメール<span class="count">今日 @Model.MailsToday</span></a>
+        <a class="btn btn-primary" asp-page="/Admin/NewReservation">＋ 電話予約を入れる</a>
+    </div>
+</div>
+
+@if (Model.NeedsAttention > 0 || Model.PendingSyncTasks > 0)
+{
+    <div class="alert alert-warn" role="status">
+        @if (Model.NeedsAttention > 0)
+        {
+            <div>⚠ 外部サイトの予約で<strong>要確認が @(Model.NeedsAttention)件</strong>あります（自社の予約と重なったなど）。 <a asp-page="/Admin/Channels/Index" asp-fragment="attention">確認する →</a></div>
+        }
+        @if (Model.PendingSyncTasks > 0)
+        {
+            <div>外部サイトで<strong>閉じる・開ける枠が @(Model.PendingSyncTasks)件</strong>あります。 <a asp-page="/Admin/Channels/Index" asp-fragment="tasks">一覧を見る →</a></div>
+        }
+    </div>
+}
+
+<div class="stats">
+    <div class="stat"><span class="label">今日</span><span class="value">@Model.TodayReservations.Count<small>件</small></span></div>
+    <div class="stat"><span class="label">これから7日間</span><span class="value">@Model.NextSevenDaysCount<small>件</small></span></div>
+    <div class="stat"><span class="label">今月の予約</span><span class="value">@Model.ThisMonthCount<small>件</small></span></div>
+    <div class="stat"><span class="label">今月の売上見込み</span><span class="value">@Model.ThisMonthSales.ToString("N0")<small>円</small></span></div>
+</div>
+
+<div class="two-col">
+    <section class="card">
+        <h2>今日</h2>
+        <partial name="_ReservationTimeline" model="Model.TodayReservations" />
+    </section>
+    <section class="card">
+        <h2>明日</h2>
+        <partial name="_ReservationTimeline" model="Model.TomorrowReservations" />
+    </section>
+</div>
+
+<section class="card">
+    <h2>新しく入った予約</h2>
+    <ul class="plain-list">
+        @foreach (var r in Model.RecentlyCreated)
+        {
+            <li>
+                <span class="muted small">@Fmt.Date(r.CreatedAt) @Fmt.Time(r.CreatedAt) 受付</span>
+                <span>@Fmt.Date(r.StartAt) @Fmt.Time(r.StartAt)〜 @r.CustomerName 様（@r.Menu?.Name@(r.Staff is null ? "" : "・" + r.Staff.Name)）</span>
+                @if (r.Source != ReservationSource.Web) { <span class="src src-@r.Source.ToString().ToLowerInvariant()">@BookingManager.Services.Channels.SlotSyncService.ShortName(r.Source)</span> }
+                @if (r.IsCancelled) { <span class="badge badge-muted">キャンセル</span> }
+            </li>
+        }
+    </ul>
+    <p><a asp-page="/Admin/Reservations">予約一覧を見る →</a></p>
+</section>

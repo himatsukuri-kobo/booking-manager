@@ -1,0 +1,105 @@
+@page
+@model BookingManager.Pages.Admin.ReservationsModel
+@{
+    ViewData["Title"] = "予約一覧";
+    string? from = Model.From is { } f ? Fmt.Iso(f) : null;
+    string? to = Model.To is { } t ? Fmt.Iso(t) : null;
+}
+
+<div class="page-head">
+    <h1>@ViewData["Title"]</h1>
+    <div class="head-actions">
+        <a class="btn btn-ghost" asp-page-handler="Csv" asp-route-from="@from" asp-route-to="@to" asp-route-status="@Model.Status" asp-route-q="@Model.Q"
+           asp-route-staffId="@Model.StaffId" asp-route-source="@Model.Source">CSV で出力</a>
+        <a class="btn btn-primary" asp-page="/Admin/NewReservation">＋ 電話予約を入れる</a>
+    </div>
+</div>
+
+<form method="get" class="panel filters">
+    <label>開始日<input type="date" name="from" value="@from" /></label>
+    <label>終了日<input type="date" name="to" value="@to" /></label>
+    <label>状態
+        <select name="status">
+            <option value="active" selected="@(Model.Status == "active")">予約中</option>
+            <option value="cancelled" selected="@(Model.Status == "cancelled")">キャンセル</option>
+            <option value="all" selected="@(Model.Status == "all")">すべて</option>
+        </select>
+    </label>
+    <label>@Model.StaffLabel
+        <select name="staffId">
+            <option value="">すべて</option>
+            @foreach (var s in Model.StaffList)
+            {
+                <option value="@s.Id" selected="@(Model.StaffId == s.Id)">@s.Name</option>
+            }
+        </select>
+    </label>
+    <label>受け方
+        <select name="source">
+            <option value="">すべて</option>
+            @foreach (var src in Enum.GetValues<ReservationSource>())
+            {
+                <option value="@src" selected="@(Model.Source == src)">@MailTemplates.SourceName(src)</option>
+            }
+        </select>
+    </label>
+    <label class="grow">検索<input type="search" name="q" value="@Model.Q" placeholder="お名前・電話番号・予約番号" /></label>
+    <button type="submit" class="btn btn-primary">絞り込む</button>
+</form>
+
+<p class="muted small">@Model.Items.Count 件@(Model.Truncated ? "（多いため先頭の300件だけ表示しています。期間を絞ってください）" : "")</p>
+
+@if (Model.Items.Count == 0)
+{
+    <p class="empty">条件に合う予約はありません。</p>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="table responsive">
+            <thead>
+                <tr><th>日時</th><th>お名前</th><th>メニュー</th><th>@Model.StaffLabel</th><th>電話番号</th><th>ご要望</th><th>予約番号</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Items)
+                {
+                    <tr class="@(r.IsCancelled ? "is-cancelled" : "")">
+                        <td data-label="日時"><span><strong>@Fmt.Date(r.StartAt)</strong> @Fmt.Range(r.StartAt, r.EndAt)</span></td>
+                        <td data-label="お名前">
+                            @r.CustomerName 様@(r.PartySize > 1 ? $"（{r.PartySize}名）" : "")
+                            @if (r.Source != ReservationSource.Web) { <span class="src src-@r.Source.ToString().ToLowerInvariant()">@BookingManager.Services.Channels.SlotSyncService.ShortName(r.Source)</span> }
+                        </td>
+                        <td data-label="メニュー">@r.Menu?.Name</td>
+                        <td data-label="@Model.StaffLabel">
+                            @if (r.Staff is not null)
+                            {
+                                <span class="staff-tag"><span class="avatar avatar-xs" style="@StaffView.AvatarStyle(r.Staff)" aria-hidden="true">@r.Staff.Initial</span>@r.Staff.Name</span>
+                                @if (r.StaffRequested) { <span class="badge badge-accent">指名</span> }
+                            }
+                            else { <span class="muted">—</span> }
+                        </td>
+                        <td data-label="電話番号"><a href="tel:@r.Phone">@r.Phone</a></td>
+                        <td data-label="ご要望" class="note-cell">@r.Note</td>
+                        <td data-label="予約番号" class="mono">@r.Code</td>
+                        <td class="row-actions">
+                            @if (r.IsCancelled)
+                            {
+                                <span class="badge badge-muted">キャンセル済み</span>
+                            }
+                            else
+                            {
+                                <a class="btn btn-ghost btn-sm" asp-page="/Admin/NewReservation" asp-route-id="@r.Id">日時を変更</a>
+                                <form method="post" asp-page-handler="Cancel" asp-route-id="@r.Id"
+                                      asp-route-from="@from" asp-route-to="@to" asp-route-status="@Model.Status" asp-route-q="@Model.Q"
+                                      asp-route-staffId="@Model.StaffId" asp-route-source="@Model.Source"
+                                      onsubmit="return confirm('@r.CustomerName 様（@Fmt.Date(r.StartAt) @Fmt.Time(r.StartAt)〜）の予約をキャンセルしますか？');">
+                                    <button type="submit" class="btn btn-danger btn-sm">キャンセル</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

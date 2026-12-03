@@ -1,0 +1,134 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "ご予約";
+    var s = Model.Settings;
+    var theme = string.IsNullOrEmpty(s.Theme) ? "yoga" : s.Theme;
+    var nominatable = Model.Menus.FirstOrDefault(m => m.AllowNomination);
+    DayOfWeek[] week = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday];
+}
+
+<section class="hero" style="--hero:url('/images/@theme/hero.jpg')">
+    <div class="container hero-inner">
+        <p class="hero-eyebrow">WEB予約 24時間受付</p>
+        <h1>@s.ShopName</h1>
+        @if (!string.IsNullOrEmpty(s.Tagline))
+        {
+            <p class="lead">@s.Tagline</p>
+        }
+        <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" asp-page="/Book/Index">空き時間を見て予約する</a>
+            <a class="btn btn-light" asp-page="/Book/Manage">予約の確認・変更</a>
+        </div>
+        <ul class="hero-points">
+            <li>空いている時間がすぐわかる</li>
+            <li>確認メール・前日のお知らせ</li>
+            <li>変更・キャンセルもWebで</li>
+        </ul>
+    </div>
+</section>
+
+@if (!string.IsNullOrEmpty(s.Description))
+{
+    <section class="section about">
+        <div class="container about-inner">
+            <div>
+                <p class="section-eyebrow">ABOUT</p>
+                <h2 class="section-title">はじめての方へ</h2>
+                <p class="about-text">@s.Description</p>
+                @if (!string.IsNullOrEmpty(s.Access)) { <p class="about-access">📍 @s.Access</p> }
+            </div>
+        </div>
+    </section>
+}
+
+<section class="section" id="menu">
+    <div class="container">
+        <p class="section-eyebrow">MENU</p>
+        <h2 class="section-title">メニュー・料金</h2>
+        <div class="menu-list">
+            @foreach (var m in Model.Menus)
+            {
+                <partial name="_MenuCard" model="m" />
+            }
+        </div>
+        <p class="muted small">料金は税込・当日お支払いです。</p>
+    </div>
+</section>
+
+@if (Model.StaffList.Count > 0)
+{
+    <section class="section section-tint" id="staff">
+        <div class="container">
+            <p class="section-eyebrow">STAFF</p>
+            <h2 class="section-title">@(s.StaffLabel)の紹介</h2>
+            @if (nominatable is not null)
+            {
+                <p class="muted">ご予約のときに@(s.StaffLabel)を選べます（ご指名は無料です）。</p>
+            }
+            <div class="staff-list">
+                @foreach (var st in Model.StaffList)
+                {
+                    var bookMenu = st.Menus.Where(m => m.IsActive && m.AllowNomination).OrderBy(m => m.SortOrder).FirstOrDefault();
+                    <article class="staff-profile">
+                        <span class="avatar avatar-xl" style="@StaffView.AvatarStyle(st)" aria-hidden="true">@st.Initial</span>
+                        <div>
+                            <p class="staff-role">@st.Role</p>
+                            <h3>@st.Name</h3>
+                            <p class="staff-bio">@st.Bio</p>
+                            <p class="week-dots" aria-label="出勤する曜日">
+                                @foreach (var d in week)
+                                {
+                                    <span class="@(st.IsOffOn(d) ? "off" : "on")">@Fmt.Day(d)</span>
+                                }
+                            </p>
+                            @if (bookMenu is not null)
+                            {
+                                <a class="text-link small" asp-page="/Book/Index" asp-route-menuId="@bookMenu.Id" asp-route-staffId="@st.Id">@st.Name.Split(' ')[0] を指名して予約 →</a>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<section class="section" id="access">
+    <div class="container info-grid">
+        <div class="info-card">
+            <h2>営業時間</h2>
+            <table class="hours">
+                @foreach (var h in Model.Hours)
+                {
+                    <tr>
+                        <th class="@Fmt.DayClass(h.DayOfWeek)">@Fmt.DayName(h.DayOfWeek)</th>
+                        <td>@(h.IsClosed ? "定休日" : $"{Fmt.Time(h.OpenTime)}〜{Fmt.Time(h.CloseTime)}")</td>
+                    </tr>
+                }
+            </table>
+            @if (Model.UpcomingHolidays.Count > 0)
+            {
+                <p class="muted small">臨時休業: @string.Join("、", Model.UpcomingHolidays.Select(h => Fmt.Date(h.Date)))</p>
+            }
+        </div>
+        <div class="info-card">
+            <h2>アクセス・お問い合わせ</h2>
+            <div class="map-placeholder" role="img" aria-label="地図（デモのため省略）"><span>MAP</span><small>地図（デモのため省略）</small></div>
+            <p>@s.Address</p>
+            @if (!string.IsNullOrEmpty(s.Access)) { <p class="muted small">@s.Access</p> }
+            @if (!string.IsNullOrEmpty(s.Phone))
+            {
+                <p><a class="btn btn-ghost" href="tel:@s.Phone">📞 @s.Phone</a></p>
+            }
+            <p class="muted small">ご予約の変更・キャンセルは「<a asp-page="/Book/Manage">予約の確認・変更</a>」からもできます（@MailTemplates.DeadlineText(s)）。</p>
+        </div>
+    </div>
+</section>
+
+<section class="section cta-band">
+    <div class="container center">
+        <h2>空いている時間を見て、そのまま予約できます</h2>
+        <a class="btn btn-primary btn-lg" asp-page="/Book/Index">予約する</a>
+    </div>
+</section>

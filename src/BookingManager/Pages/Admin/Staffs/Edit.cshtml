@@ -1,0 +1,65 @@
+@page "/Admin/Staff/Edit/{id:int?}"
+@model BookingManager.Pages.Admin.Staffs.EditModel
+@{
+    ViewData["Title"] = Model.IsNew ? $"{Model.StaffLabel}の追加" : $"{Model.StaffLabel}の編集";
+    DayOfWeek[] week = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday];
+}
+
+<div class="narrow">
+    <h1>@ViewData["Title"]</h1>
+    <form method="post" class="panel form" novalidate>
+        <input type="hidden" asp-for="Item.Id" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+        <div class="field-row">
+            <div class="field grow">
+                <label asp-for="Item.Name">名前<span class="req">必須</span></label>
+                <input asp-for="Item.Name" maxlength="30" placeholder="例）森川 あおい" />
+                <span asp-validation-for="Item.Name" class="error"></span>
+            </div>
+            <div class="field grow">
+                <label asp-for="Item.Role"></label>
+                <input asp-for="Item.Role" maxlength="30" placeholder="例）主任講師" />
+            </div>
+        </div>
+        <div class="field">
+            <label asp-for="Item.Bio"></label>
+            <textarea asp-for="Item.Bio" rows="3" maxlength="300"></textarea>
+            <span class="hint">お客さん向けのトップページに出ます。</span>
+        </div>
+        <fieldset class="field">
+            <legend>お休みの曜日</legend>
+            <div class="check-row">
+                @foreach (var d in week)
+                {
+                    <label class="check"><input type="checkbox" name="OffDays" value="@d" checked="@Model.OffDays.Contains(d)" /> @Fmt.Day(d)</label>
+                }
+            </div>
+            <span class="hint">お店の定休日・臨時休業日は、ここで選ばなくてもお休みになります。</span>
+        </fieldset>
+        <fieldset class="field">
+            <legend>担当できるメニュー</legend>
+            <div class="check-col">
+                @foreach (var m in Model.AllMenus)
+                {
+                    <label class="check"><input type="checkbox" name="MenuIds" value="@m.Id" checked="@Model.MenuIds.Contains(m.Id)" /> @m.Name</label>
+                }
+            </div>
+        </fieldset>
+        <div class="field-row">
+            <div class="field">
+                <label asp-for="Item.Color"></label>
+                <input asp-for="Item.Color" type="color" />
+                <span asp-validation-for="Item.Color" class="error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Item.SortOrder"></label>
+                <input asp-for="Item.SortOrder" type="number" />
+            </div>
+        </div>
+        <label class="check"><input asp-for="Item.IsActive" /> 在籍中（外すと、新しい予約の担当に入らなくなります）</label>
+        <div class="actions">
+            <button type="submit" class="btn btn-primary">保存する</button>
+            <a class="btn btn-ghost" asp-page="Index">戻る</a>
+        </div>
+    </form>
+</div>

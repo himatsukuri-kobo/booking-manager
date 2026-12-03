@@ -1,0 +1,140 @@
+@page
+@model BookingManager.Pages.Admin.SettingsModel
+@{
+    ViewData["Title"] = "営業時間・設定";
+}
+
+<h1>@ViewData["Title"]</h1>
+
+<form method="post" asp-page-handler="Save" class="form" novalidate>
+    <div asp-validation-summary="All" class="alert alert-error"></div>
+
+    <section class="panel">
+        <h2>営業時間・定休日</h2>
+        <table class="hours-edit">
+            <thead><tr><th>曜日</th><th>定休日</th><th>開始</th><th>終了</th></tr></thead>
+            <tbody>
+                @for (var i = 0; i < Model.Hours.Count; i++)
+                {
+                    var h = Model.Hours[i];
+                    <tr>
+                        <th class="@Fmt.DayClass(h.DayOfWeek)">
+                            @Fmt.DayName(h.DayOfWeek)
+                            <input type="hidden" name="Hours[@i].DayOfWeek" value="@((int)h.DayOfWeek)" />
+                        </th>
+                        <td><label class="check"><input type="checkbox" name="Hours[@i].IsClosed" value="true" checked="@h.IsClosed" /> 休み</label></td>
+                        <td><input type="time" name="Hours[@i].OpenTime" value="@h.OpenTime.ToString("HH:mm")" step="1800" /></td>
+                        <td><input type="time" name="Hours[@i].CloseTime" value="@h.CloseTime.ToString("HH:mm")" step="1800" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel">
+        <h2>予約の受け付け方</h2>
+        <div class="field-row">
+            <div class="field">
+                <label asp-for="Shop.SlotIntervalMinutes"></label>
+                <select asp-for="Shop.SlotIntervalMinutes">
+                    <option value="15">15分ごと</option>
+                    <option value="30">30分ごと</option>
+                    <option value="60">60分ごと</option>
+                </select>
+            </div>
+            <div class="field">
+                <label asp-for="Shop.BookingLeadMinutes"></label>
+                <input asp-for="Shop.BookingLeadMinutes" type="number" min="0" step="30" />
+                <span asp-validation-for="Shop.BookingLeadMinutes" class="error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Shop.MaxDaysAhead"></label>
+                <input asp-for="Shop.MaxDaysAhead" type="number" min="1" max="180" />
+                <span asp-validation-for="Shop.MaxDaysAhead" class="error"></span>
+            </div>
+        </div>
+        <div class="field-row">
+            <div class="field grow">
+                <label asp-for="Shop.ChangeDeadlineHours"></label>
+                <input asp-for="Shop.ChangeDeadlineHours" type="number" min="0" max="336" />
+                <span class="hint">24 なら「前日の同じ時刻まで」。過ぎたら、お客さんには「お電話で」と案内します。</span>
+                <span asp-validation-for="Shop.ChangeDeadlineHours" class="error"></span>
+            </div>
+            <div class="field grow">
+                <label asp-for="Shop.NotifyEmail"></label>
+                <input asp-for="Shop.NotifyEmail" type="email" maxlength="100" placeholder="例）shop@example.com" />
+                <span class="hint">新しい予約・変更・キャンセルをお店に知らせます。</span>
+                <span asp-validation-for="Shop.NotifyEmail" class="error"></span>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>お店の情報</h2>
+        <div class="field">
+            <label asp-for="Shop.ShopName">@Html.DisplayNameFor(m => m.Shop.ShopName)<span class="req">必須</span></label>
+            <input asp-for="Shop.ShopName" maxlength="50" />
+            <span asp-validation-for="Shop.ShopName" class="error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Shop.Tagline"></label>
+            <input asp-for="Shop.Tagline" maxlength="200" />
+        </div>
+        <div class="field">
+            <label asp-for="Shop.Description"></label>
+            <textarea asp-for="Shop.Description" rows="3" maxlength="600"></textarea>
+        </div>
+        <div class="field-row">
+            <div class="field grow">
+                <label asp-for="Shop.Access"></label>
+                <input asp-for="Shop.Access" maxlength="200" />
+            </div>
+            <div class="field">
+                <label asp-for="Shop.StaffLabel"></label>
+                <input asp-for="Shop.StaffLabel" maxlength="10" placeholder="講師・スタイリストなど" />
+            </div>
+        </div>
+        <div class="field-row">
+            <div class="field">
+                <label asp-for="Shop.Phone"></label>
+                <input asp-for="Shop.Phone" type="tel" maxlength="20" />
+            </div>
+            <div class="field grow">
+                <label asp-for="Shop.Address"></label>
+                <input asp-for="Shop.Address" maxlength="100" />
+            </div>
+        </div>
+    </section>
+
+    <div class="actions">
+        <button type="submit" class="btn btn-primary btn-lg">設定を保存する</button>
+    </div>
+</form>
+
+<section class="panel">
+    <h2>臨時休業日</h2>
+    <p class="muted small">年末年始・研修など、曜日の定休日とは別に休む日です。休業日には予約が入らなくなります。</p>
+    <form method="post" asp-page-handler="AddHoliday" class="inline-form">
+        <input type="date" name="NewHolidayDate" required />
+        <input type="text" name="NewHolidayNote" placeholder="メモ（例: 研修のため）" maxlength="50" />
+        <button type="submit" class="btn btn-primary">追加</button>
+    </form>
+    @if (Model.Holidays.Count == 0)
+    {
+        <p class="muted">これからの臨時休業日はありません。</p>
+    }
+    else
+    {
+        <ul class="plain-list">
+            @foreach (var h in Model.Holidays)
+            {
+                <li class="holiday-row">
+                    <span><strong>@Fmt.Date(h.Date)</strong> <span class="muted">@h.Note</span></span>
+                    <form method="post" asp-page-handler="DeleteHoliday" asp-route-id="@h.Id">
+                        <button type="submit" class="link-button danger">取り消す</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+</section>

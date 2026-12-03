@@ -1,0 +1,28 @@
+@model List<Reservation>
+@if (Model.Count == 0)
+{
+    <p class="muted">予約はありません。</p>
+}
+else
+{
+    <ul class="timeline">
+        @foreach (var r in Model)
+        {
+            <li>
+                <span class="time">@Fmt.Range(r.StartAt, r.EndAt)</span>
+                <span class="who">
+                    <strong>@r.CustomerName</strong> 様@(r.PartySize > 1 ? $"（{r.PartySize}名）" : "")
+                    <span class="muted">@r.Menu?.Name</span>
+                </span>
+                <span class="meta">
+                    @if (r.Staff is not null)
+                    {
+                        <span class="staff-tag"><span class="avatar avatar-xs" style="@StaffView.AvatarStyle(r.Staff)" aria-hidden="true">@r.Staff.Initial</span>@r.Staff.Name@(r.StaffRequested ? "（指名）" : "")</span>
+                    }
+                    @if (r.Source != ReservationSource.Web) { <span class="src src-@r.Source.ToString().ToLowerInvariant()">@BookingManager.Services.Channels.SlotSyncService.ShortName(r.Source)</span> }
+                </span>
+                @if (!string.IsNullOrEmpty(r.Note)) { <span class="note">💬 @r.Note</span> }
+            </li>
+        }
+    </ul>
+}

@@ -1,0 +1,152 @@
+@page
+@model BookingManager.Pages.Admin.NewReservationModel
+@{
+    var editing = Model.Editing;
+    ViewData["Title"] = editing is null ? "電話予約を入れる" : "予約の日時を変更";
+    var label = Model.Settings.StaffLabel;
+}
+
+<div class="page-head">
+    <h1>@ViewData["Title"]</h1>
+    <a class="btn btn-ghost" asp-page="/Admin/Reservations">一覧に戻る</a>
+</div>
+
+@if (editing is not null)
+{
+    <div class="panel notice-change">
+        <strong>@editing.CustomerName 様</strong>
+        <span>いまの予約：@Fmt.Date(editing.StartAt) @Fmt.Range(editing.StartAt, editing.EndAt) @editing.Menu?.Name@(editing.Staff is null ? "" : $"（{label}：{editing.Staff.Name}）")</span>
+        <span class="muted small">新しい日時を選んで「変更する」を押すと、お客さんに変更のメールが届きます（メールアドレスがある場合）。</span>
+    </div>
+}
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-error" role="alert">@Model.Error</div>
+}
+
+<form method="get" class="panel filters">
+    @if (editing is not null) { <input type="hidden" name="id" value="@editing.Id" /> }
+    <label>メニュー
+        <select name="menuId" disabled="@(editing is not null)" onchange="this.form.submit()">
+            @foreach (var m in Model.Menus)
+            {
+                <option value="@m.Id" selected="@(m.Id == Model.Menu?.Id)">@m.Name（@(m.DurationMinutes)分@(m.IsGroup ? $"・定員{m.Capacity}" : "")）</option>
+            }
+        </select>
+    </label>
+    <label>日付<input type="date" name="date" value="@(Model.Date is { } d ? Fmt.Iso(d) : "")" onchange="this.form.submit()" /></label>
+    @if (Model.StaffOptions.Count > 0)
+    {
+        <label>@label
+            <select name="staffId" onchange="this.form.submit()">
+                <option value="">指名なし（空いている人）</option>
+                @foreach (var s in Model.StaffOptions)
+                {
+                    <option value="@s.Id" selected="@(Model.StaffId == s.Id)">@s.Name</option>
+                }
+            </select>
+        </label>
+    }
+    <noscript><button type="submit" class="btn btn-ghost">空きを表示</button></noscript>
+</form>
+
+@if (Model.Menu is null)
+{
+    <p class="empty">受付中のメニューがありません。先にメニューを登録してください。</p>
+}
+else
+{
+    <form method="post" class="form" novalidate>
+        <input type="hidden" name="MenuId" value="@Model.Menu.Id" />
+        <input type="hidden" name="Date" value="@(Model.Date is { } d2 ? Fmt.Iso(d2) : "")" />
+        <input type="hidden" name="StaffId" value="@Model.StaffId" />
+        @if (editing is not null) { <input type="hidden" name="Id" value="@editing.Id" /> }
+
+        <section class="panel">
+            <h2>@(Model.Date is { } d3 ? Fmt.Date(d3) : "") の空き時間</h2>
+            @if (Model.Schedule is { IsOpen: false })
+            {
+                <p class="empty">この日はお休み（定休日・臨時休業日）です。</p>
+            }
+            else if (Model.Slots.Count == 0)
+            {
+                <p class="empty">この日は入れられる時間がありません（過ぎた時間か、@(label)の出勤がない日です）。</p>
+            }
+            else
+            {
+                <div class="slot-grid slot-grid-admin" role="radiogroup">
+                    @foreach (var s in Model.Slots)
+                    {
+                        var who = string.Join("・", s.FreeStaff.Where(x => x is not null).Select(x => Model.StaffById.TryGetValue(x!.Value, out var st) ? st.Name.Split(' ')[0] : ""));
+                        <label class="slot @(s.Available ? "" : "full")">
+                            <input type="radio" name="Start" value="@Fmt.Iso(s.Start)" disabled="@(!s.Available)" checked="@(Model.Start == s.Start)" />
+                            <span class="slot-time">@Fmt.Time(s.Start)</span>
+                            <small>
+                                @if (!s.Available) { <span>@(Model.Menu.IsGroup ? "満席" : "埋まり")</span> }
+                                else if (s.SeatsLeft is { } left) { <span>残り@(left)席</span> }
+                                else if (!string.IsNullOrEmpty(who)) { <span>@who</span> }
+                                else { <span>空き</span> }
+                            </small>
+                        </label>
+                    }
+                </div>
+            }
+        </section>
+
+        @if (editing is null)
+        {
+            <section class="panel">
+                <h2>お客さまの情報</h2>
+                <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+                <div class="field-row">
+                    <div class="field grow">
+                        <label asp-for="Input.Name">お名前<span class="req">必須</span></label>
+                        <input asp-for="Input.Name" maxlength="50" placeholder="例）山田 花子" />
+                        <span asp-validation-for="Input.Name" class="error"></span>
+                    </div>
+                    <div class="field grow">
+                        <label asp-for="Input.Phone">電話番号<span class="req">必須</span></label>
+                        <input asp-for="Input.Phone" type="tel" maxlength="20" placeholder="例）090-1234-5678" />
+                        <span asp-validation-for="Input.Phone" class="error"></span>
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div class="field grow">
+                        <label asp-for="Input.Email">メールアドレス<span class="opt">任意</span></label>
+                        <input asp-for="Input.Email" type="email" maxlength="100" placeholder="入れると確認メール・前日のお知らせが届きます" />
+                        <span asp-validation-for="Input.Email" class="error"></span>
+                    </div>
+                    @if (Model.Menu.IsGroup)
+                    {
+                        <div class="field">
+                            <label asp-for="Input.PartySize">人数</label>
+                            <input asp-for="Input.PartySize" type="number" min="1" max="@Model.Menu.Capacity" />
+                            <span asp-validation-for="Input.PartySize" class="error"></span>
+                        </div>
+                    }
+                    <div class="field">
+                        <label asp-for="Input.Source">受け方</label>
+                        <select asp-for="Input.Source">
+                            <option value="@ReservationSource.Phone">電話</option>
+                            <option value="@ReservationSource.WalkIn">店頭</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field">
+                    <label asp-for="Input.Note">メモ・ご要望<span class="opt">任意</span></label>
+                    <textarea asp-for="Input.Note" rows="2" maxlength="500"></textarea>
+                </div>
+                <div class="actions">
+                    <button type="submit" asp-page-handler="Create" class="btn btn-primary btn-lg">予約を入れる</button>
+                </div>
+            </section>
+        }
+        else
+        {
+            <div class="actions">
+                <button type="submit" asp-page-handler="Reschedule" class="btn btn-primary btn-lg">この日時に変更する</button>
+            </div>
+        }
+    </form>
+}

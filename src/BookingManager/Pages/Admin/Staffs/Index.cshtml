@@ -1,0 +1,47 @@
+@page "/Admin/Staff"
+@model BookingManager.Pages.Admin.Staffs.IndexModel
+@{
+    ViewData["Title"] = Model.StaffLabel;
+    DayOfWeek[] week = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday];
+}
+
+<div class="page-head">
+    <h1>@ViewData["Title"]</h1>
+    <a class="btn btn-primary" asp-page="Edit">＋ @(Model.StaffLabel)を追加</a>
+</div>
+
+@if (Model.Items.Count == 0)
+{
+    <p class="empty">まだ登録されていません。担当を決めないメニューは、お店全体で同じ時間に1件ずつ受け付けます。</p>
+}
+else
+{
+    <div class="staff-grid">
+        @foreach (var s in Model.Items)
+        {
+            <a class="panel staff-card @(s.IsActive ? "" : "is-cancelled")" asp-page="Edit" asp-route-id="@s.Id">
+                <div class="staff-card-head">
+                    <span class="avatar avatar-lg" style="@StaffView.AvatarStyle(s)" aria-hidden="true">@s.Initial</span>
+                    <div>
+                        <strong>@s.Name</strong>
+                        <div class="muted small">@s.Role</div>
+                    </div>
+                    @if (!s.IsActive) { <span class="badge badge-muted">お休み中</span> }
+                </div>
+                <div class="week-dots" aria-label="出勤する曜日">
+                    @foreach (var d in week)
+                    {
+                        <span class="@(s.IsOffOn(d) ? "off" : "on") @Fmt.DayClass(d)">@Fmt.Day(d)</span>
+                    }
+                </div>
+                <div class="tags">
+                    @foreach (var m in s.Menus.OrderBy(m => m.SortOrder))
+                    {
+                        <span class="tag">@m.Name</span>
+                    }
+                </div>
+                <div class="muted small">これから7日間の担当: @(Model.UpcomingCount.GetValueOrDefault(s.Id))件</div>
+            </a>
+        }
+    </div>
+}

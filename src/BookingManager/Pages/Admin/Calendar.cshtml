@@ -1,0 +1,47 @@
+@page
+@model BookingManager.Pages.Admin.CalendarModel
+@{
+    ViewData["Title"] = "カレンダー";
+    var prev = Model.FirstDay.AddMonths(-1).ToString("yyyy-MM");
+    var next = Model.FirstDay.AddMonths(1).ToString("yyyy-MM");
+    string[] weekNames = ["日", "月", "火", "水", "木", "金", "土"];
+}
+
+<div class="page-head">
+    <h1>@(Model.FirstDay.Year)年@(Model.FirstDay.Month)月 <small class="muted">予約 @(Model.MonthTotal)件</small></h1>
+    <div class="month-nav">
+        <a class="btn btn-ghost btn-sm" asp-route-month="@prev">← 前の月</a>
+        <a class="btn btn-ghost btn-sm" asp-route-month="">今月</a>
+        <a class="btn btn-ghost btn-sm" asp-route-month="@next">次の月 →</a>
+    </div>
+</div>
+
+<div class="calendar">
+    @for (var i = 0; i < 7; i++)
+    {
+        <div class="cal-head @(i == 0 ? "sun" : i == 6 ? "sat" : "")">@weekNames[i]</div>
+    }
+    @foreach (var c in Model.Cells)
+    {
+        var cls = $"cal-cell {(c.InMonth ? "" : "out")} {(c.IsClosed ? "closed" : "")} {(c.Date == Model.Today ? "today" : "")} {Fmt.DayClass(c.Date.DayOfWeek)}";
+        <a class="@cls" asp-page="/Admin/Reservations" asp-route-from="@Fmt.Iso(c.Date)" asp-route-to="@Fmt.Iso(c.Date)" asp-route-status="all">
+            <span class="cal-date">@c.Date.Day</span>
+            @if (c.IsClosed)
+            {
+                <span class="cal-closed">@c.ClosedReason</span>
+            }
+            @if (c.Items.Count > 0)
+            {
+                <span class="cal-count">@(c.Items.Count)件</span>
+                <ul class="cal-items">
+                    @foreach (var r in c.Items.Take(4))
+                    {
+                        <li style="@(r.Staff is null ? "" : StaffView.AvatarStyle(r.Staff))" class="@(r.Staff is null ? "" : "has-staff")">@Fmt.Time(r.StartAt) @r.CustomerName.Split(' ')[0]</li>
+                    }
+                    @if (c.Items.Count > 4) { <li class="more">ほか @(c.Items.Count - 4)件</li> }
+                </ul>
+            }
+        </a>
+    }
+</div>
+<p class="muted small">日付を押すと、その日の予約一覧を開きます。</p>

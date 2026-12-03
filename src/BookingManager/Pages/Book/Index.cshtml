@@ -1,0 +1,153 @@
+@page
+@model BookingManager.Pages.Book.IndexModel
+@{
+    ViewData["Title"] = Model.ChangingReservation is null ? "空き時間の確認" : "日時の変更";
+    var change = Model.Change;
+    var label = Model.Settings.StaffLabel;
+}
+
+<div class="flow">
+    @if (Model.ChangingReservation is { } cr)
+    {
+        <div class="notice notice-change">
+            <strong>ご予約の日時を変更します</strong>
+            <span>いまのご予約：@Fmt.Date(cr.StartAt) @Fmt.Time(cr.StartAt)〜 @cr.Menu?.Name@(cr.Staff is null ? "" : $"（{label}：{cr.Staff.Name}）")</span>
+            <span class="muted small">新しい日時を選んでください。確定するまで、いまのご予約はそのまま残ります。</span>
+        </div>
+    }
+    else
+    {
+        <ol class="steps">
+            <li class="@(Model.Menu is null ? "current" : "done")"><span>1</span>メニュー</li>
+            <li class="@(Model.Menu is null ? "" : "current")"><span>2</span>日時</li>
+            <li><span>3</span>お客さま情報</li>
+            <li><span>4</span>完了</li>
+        </ol>
+    }
+
+    @if (Model.Menu is null)
+    {
+        <h1 class="flow-title">メニューを選んでください</h1>
+        <div class="menu-list">
+            @foreach (var m in Model.Menus)
+            {
+                <partial name="_MenuCard" model="m" />
+            }
+        </div>
+    }
+    else
+    {
+        <div class="selected-menu">
+            @if (!string.IsNullOrEmpty(Model.Menu.ImagePath))
+            {
+                <img src="@Model.Menu.ImagePath" alt="" loading="lazy" />
+            }
+            <div class="grow">
+                <div class="eyebrow">選んだメニュー</div>
+                <strong>@Model.Menu.Name</strong>
+                <div class="muted small">
+                    @(Model.Menu.DurationMinutes)分・@Fmt.Yen(Model.Menu.Price)
+                    @if (Model.Menu.IsGroup) { <span>・定員@(Model.Menu.Capacity)名のクラス</span> }
+                </div>
+            </div>
+            @if (Model.ChangingReservation is null)
+            {
+                <a class="text-link small" asp-route-menuId="" asp-route-staffId="">変更</a>
+            }
+        </div>
+
+        @if (Model.CanNominate)
+        {
+            <h2 class="flow-sub">@(label)を選ぶ <span class="muted small">（ご指名は無料です）</span></h2>
+            <div class="staff-picker" role="list">
+                <a role="listitem" class="staff-chip @(Model.StaffId is null ? "selected" : "")"
+                   asp-route-menuId="@Model.Menu.Id" asp-route-staffId="" asp-route-date="@(Model.Date is { } d0 ? Fmt.Iso(d0) : null)" asp-route-change="@change">
+                    <span class="avatar avatar-any" aria-hidden="true">✳︎</span>
+                    <span class="staff-chip-text"><strong>指名なし</strong><small>空いている@(label)がご案内</small></span>
+                </a>
+                @foreach (var s in Model.StaffOptions)
+                {
+                    <a role="listitem" class="staff-chip @(Model.StaffId == s.Id ? "selected" : "")"
+                       asp-route-menuId="@Model.Menu.Id" asp-route-staffId="@s.Id" asp-route-date="@(Model.Date is { } d1 ? Fmt.Iso(d1) : null)" asp-route-change="@change">
+                        <span class="avatar" style="@StaffView.AvatarStyle(s)" aria-hidden="true">@s.Initial</span>
+                        <span class="staff-chip-text"><strong>@s.Name</strong><small>@s.Role</small></span>
+                    </a>
+                }
+            </div>
+        }
+
+        <h2 class="flow-sub">日付を選んでください</h2>
+        <p class="legend muted small">○ 空きあり　△ 残りわずか　× 満席　休 お休み</p>
+        <div class="day-strip" role="list">
+            @foreach (var d in Model.Days)
+            {
+                var selected = d.Date == Model.Date;
+                var disabled = d.AvailableCount == 0;
+                <a role="listitem"
+                   class="day-chip @Fmt.DayClass(d.Date.DayOfWeek) @(selected ? "selected" : "") @(disabled ? "disabled" : "")"
+                   asp-route-menuId="@Model.Menu.Id" asp-route-staffId="@Model.StaffId" asp-route-date="@Fmt.Iso(d.Date)" asp-route-change="@change"
+                   aria-current="@(selected ? "date" : null)">
+                    <span class="m">@(d.Date.Month)/@(d.Date.Day)</span>
+                    <span class="w">@Fmt.Day(d.Date.DayOfWeek)</span>
+                    <span class="mark">@d.Mark</span>
+                </a>
+            }
+        </div>
+
+        @if (Model.SelectedDay is not null)
+        {
+            <h2 class="flow-sub">@Fmt.Date(Model.SelectedDay.Date) の空き時間@(Model.SelectedStaff is null ? "" : $"（{Model.SelectedStaff.Name}）")</h2>
+            @if (!Model.SelectedDay.IsOpen)
+            {
+                <p class="empty">この日はお休みです。別の日を選んでください。</p>
+            }
+            else if (Model.Slots.Count == 0)
+            {
+                <p class="empty">
+                    @if (Model.SelectedStaff is not null)
+                    {
+                        <span>この日は @Model.SelectedStaff.Name の出勤がないか、受付が終了しました。別の日か「指名なし」を選んでください。</span>
+                    }
+                    else
+                    {
+                        <span>この日の受付は終了しました。別の日を選んでください。</span>
+                    }
+                </p>
+            }
+            else
+            {
+                <div class="slot-grid">
+                    @foreach (var s in Model.Slots)
+                    {
+                        if (s.Available)
+                        {
+                            var seats = s.SeatsLeft;
+                            <a class="slot @(seats is > 0 and <= 2 ? "few" : "")" asp-page="/Book/Form" asp-route-menuId="@Model.Menu.Id" asp-route-start="@Fmt.Iso(s.Start)"
+                               asp-route-staffId="@Model.StaffId" asp-route-change="@change">
+                                <span class="slot-time">@Fmt.Time(s.Start)</span>
+                                <small>
+                                    @if (seats is { } left)
+                                    {
+                                        <span>残り@(left)席</span>
+                                    }
+                                    else
+                                    {
+                                        <span>〜@Fmt.Time(s.End)</span>
+                                    }
+                                </small>
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="slot full" aria-disabled="true"><span class="slot-time">@Fmt.Time(s.Start)</span><small>@(Model.Menu.IsGroup ? "満席" : "予約済み")</small></span>
+                        }
+                    }
+                </div>
+                @if (Model.Menu.IsGroup && !string.IsNullOrWhiteSpace(Model.Menu.FixedStartTimes))
+                {
+                    <p class="muted small">クラスは決まった時間に始まります。席が埋まりしだい受付を終了します。</p>
+                }
+            }
+        }
+    }
+</div>

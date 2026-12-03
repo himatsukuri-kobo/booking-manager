@@ -1,0 +1,68 @@
+@page
+@model BookingManager.Pages.Admin.MailsModel
+@{
+    ViewData["Title"] = "送信したメール";
+}
+
+<div class="page-head">
+    <h1>@ViewData["Title"]</h1>
+    <form method="post" asp-page-handler="SendReminders">
+        <button type="submit" class="btn btn-primary">⏰ 明日のリマインドを今すぐ送る</button>
+    </form>
+</div>
+
+<p class="muted small">
+    @if (Model.IsSmtp)
+    {
+        <span>メールは SMTP で実際に送っています。送った記録をここに残しています。</span>
+    }
+    else
+    {
+        <span>デモのため、メールは実際には送らず、ここ（送信箱）に残しています。設定で SMTP に切り替えると、本当に届きます。前日のリマインドは 30 分ごとに自動で送ります。</span>
+    }
+</p>
+
+<nav class="tabs">
+    <a class="@(Model.Kind is null ? "active" : "")" asp-route-kind="">すべて</a>
+    @foreach (var k in Enum.GetValues<MailKind>())
+    {
+        <a class="@(Model.Kind == k ? "active" : "")" asp-route-kind="@k">@MailTemplates.KindName(k)</a>
+    }
+</nav>
+
+@if (Model.Items.Count == 0)
+{
+    <p class="empty">まだメールはありません。</p>
+}
+else
+{
+    <div class="mail-layout">
+        <ul class="mail-list">
+            @foreach (var m in Model.Items)
+            {
+                <li>
+                    <a class="@(Model.Selected?.Id == m.Id ? "active" : "")" asp-route-id="@m.Id" asp-route-kind="@Model.Kind">
+                        <span class="mail-meta">
+                            <span class="badge @(m.Kind switch { MailKind.Reminder => "badge-accent", MailKind.Cancelled => "badge-muted", MailKind.ShopNotice => "badge-info", _ => "badge-ok" })">@MailTemplates.KindName(m.Kind)</span>
+                            <span class="muted small">@Fmt.Date(m.CreatedAt) @Fmt.Time(m.CreatedAt)</span>
+                        </span>
+                        <span class="mail-subject">@m.Subject</span>
+                        <span class="muted small">宛先: @m.To@(m.Error is null ? "" : "（送信エラー）")</span>
+                    </a>
+                </li>
+            }
+        </ul>
+        @if (Model.Selected is { } s)
+        {
+            <article class="mail-view panel">
+                <header>
+                    <div class="muted small">@MailTemplates.KindName(s.Kind) ／ @Fmt.FullDate(s.CreatedAt) @Fmt.Time(s.CreatedAt)</div>
+                    <h2>@s.Subject</h2>
+                    <div class="small">宛先: @s.To</div>
+                    @if (s.Error is not null) { <div class="alert alert-error">送信エラー: @s.Error</div> }
+                </header>
+                <pre class="mail-body">@s.Body</pre>
+            </article>
+        }
+    </div>
+}

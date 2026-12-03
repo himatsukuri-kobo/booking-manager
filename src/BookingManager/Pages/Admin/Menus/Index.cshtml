@@ -1,0 +1,32 @@
+@page
+@model BookingManager.Pages.Admin.Menus.IndexModel
+@{
+    ViewData["Title"] = "メニュー";
+}
+
+<div class="page-head">
+    <h1>@ViewData["Title"]</h1>
+    <a class="btn btn-primary" asp-page="Edit">＋ メニューを追加</a>
+</div>
+
+<div class="table-wrap">
+    <table class="table responsive">
+        <thead><tr><th>表示順</th><th>メニュー名</th><th>時間</th><th>料金</th><th>定員</th><th>担当</th><th>状態</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var m in Model.Menus)
+            {
+                <tr class="@(m.IsActive ? "" : "is-cancelled")">
+                    <td data-label="表示順">@m.SortOrder</td>
+                    <td data-label="メニュー名"><strong>@m.Name</strong><div class="muted small">@m.Description</div></td>
+                    <td data-label="時間">@(m.DurationMinutes)分</td>
+                    <td data-label="料金">@Fmt.Yen(m.Price)</td>
+                    <td data-label="定員">@(m.IsGroup ? $"{m.Capacity}名" : "マンツーマン")@(string.IsNullOrEmpty(m.FixedStartTimes) ? "" : $"（{m.FixedStartTimes}）")</td>
+                    <td data-label="担当">@(m.Staff.Count == 0 ? "—" : string.Join("・", m.Staff.OrderBy(x => x.SortOrder).Select(x => x.Name.Split(' ')[0])))@(m.AllowNomination && m.Staff.Count > 1 ? "（指名可）" : "")</td>
+                    <td data-label="状態">@if (m.IsActive) { <span class="badge badge-ok">受付中</span> } else { <span class="badge badge-muted">停止中</span> }</td>
+                    <td class="row-actions"><a class="btn btn-ghost btn-sm" asp-page="Edit" asp-route-id="@m.Id">編集</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<p class="muted small">「停止中」のメニューは、お客さんの予約画面に出ません。入っている予約はそのまま残ります。</p>

@@ -1,0 +1,82 @@
+@page "{id:int?}"
+@model BookingManager.Pages.Admin.Menus.EditModel
+@{
+    ViewData["Title"] = Model.IsNew ? "メニューの追加" : "メニューの編集";
+}
+
+<div class="narrow">
+    <h1>@ViewData["Title"]</h1>
+    <form method="post" class="panel form" novalidate>
+        <input type="hidden" asp-for="Menu.Id" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-error"></div>
+        <div class="field">
+            <label asp-for="Menu.Name">@Html.DisplayNameFor(m => m.Menu.Name)<span class="req">必須</span></label>
+            <input asp-for="Menu.Name" maxlength="50" />
+            <span asp-validation-for="Menu.Name" class="error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Menu.Description"></label>
+            <textarea asp-for="Menu.Description" rows="2" maxlength="200"></textarea>
+            <span asp-validation-for="Menu.Description" class="error"></span>
+        </div>
+        <div class="field-row">
+            <div class="field">
+                <label asp-for="Menu.DurationMinutes"></label>
+                <input asp-for="Menu.DurationMinutes" type="number" min="10" max="480" step="5" />
+                <span asp-validation-for="Menu.DurationMinutes" class="error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Menu.Price"></label>
+                <input asp-for="Menu.Price" type="number" min="0" step="100" />
+                <span asp-validation-for="Menu.Price" class="error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Menu.SortOrder"></label>
+                <input asp-for="Menu.SortOrder" type="number" />
+            </div>
+        </div>
+        <div class="field-row">
+            <div class="field">
+                <label asp-for="Menu.Capacity"></label>
+                <input asp-for="Menu.Capacity" type="number" min="1" max="100" />
+                <span class="hint">1ならマンツーマン。2以上ならグループ（同じ時間に定員まで入れる）。</span>
+                <span asp-validation-for="Menu.Capacity" class="error"></span>
+            </div>
+            <div class="field grow">
+                <label asp-for="Menu.FixedStartTimes"></label>
+                <input asp-for="Menu.FixedStartTimes" placeholder="例）10:30,19:00（空なら営業時間の中で自由）" />
+                <span asp-validation-for="Menu.FixedStartTimes" class="error"></span>
+            </div>
+        </div>
+        @if (Model.AllStaff.Count > 0)
+        {
+            <fieldset class="field">
+                <legend>担当できる人</legend>
+                <div class="check-row">
+                    @foreach (var st in Model.AllStaff)
+                    {
+                        <label class="check"><input type="checkbox" name="StaffIds" value="@st.Id" checked="@Model.StaffIds.Contains(st.Id)" /> @st.Name</label>
+                    }
+                </div>
+                <span class="hint">だれも選ばないと、担当を決めずに、お店全体で同じ時間に1件ずつ受け付けます。</span>
+            </fieldset>
+            <label class="check"><input asp-for="Menu.AllowNomination" /> お客さんが担当を選べる（指名）</label>
+        }
+        <div class="field">
+            <label asp-for="Menu.ImagePath"></label>
+            <input asp-for="Menu.ImagePath" placeholder="例）/images/yoga/menu-trial.jpg" />
+        </div>
+        <label class="check"><input asp-for="Menu.IsActive" /> 受付中（お客さんの予約画面に出す）</label>
+        <div class="actions">
+            <button type="submit" class="btn btn-primary">保存する</button>
+            <a class="btn btn-ghost" asp-page="Index">戻る</a>
+        </div>
+    </form>
+
+    @if (!Model.IsNew && !Model.HasReservations)
+    {
+        <form method="post" asp-page-handler="Delete" asp-route-id="@Model.Menu.Id" onsubmit="return confirm('このメニューを削除しますか？');" class="center">
+            <button type="submit" class="link-button danger">このメニューを削除する</button>
+        </form>
+    }
+</div>

@@ -1,0 +1,82 @@
+@page
+@model BookingManager.Pages.Admin.Channels.SettingsModel
+@using BookingManager.Services.Channels
+@{
+    ViewData["Title"] = "連携の設定";
+}
+
+<div class="page-head">
+    <h1>@ViewData["Title"]</h1>
+    <a class="btn btn-ghost" asp-page="Index">外部サイト連携に戻る</a>
+</div>
+
+<form method="post" class="form" novalidate>
+    @for (var i = 0; i < Model.Items.Count; i++)
+    {
+        var item = Model.Items[i];
+        var ch = Model.Channels.First(c => c.Source == item.Source);
+        <section class="panel" id="ch-@item.Source">
+            <input type="hidden" name="Items[@i].Source" value="@item.Source" />
+            <div class="channel-card-head">
+                <span class="src src-@item.Source.ToString().ToLowerInvariant()">@SlotSyncService.ShortName(item.Source)</span>
+                <h2>@SlotSyncService.ChannelName(item.Source)</h2>
+            </div>
+            <label class="check"><input type="checkbox" name="Items[@i].Enabled" value="true" checked="@item.Enabled" /> つなぐ（このサイトの予約を取り込み、ほかの経路で埋まった枠を「閉じる枠」に出す）</label>
+
+            <div class="field-row">
+                <div class="field">
+                    <label>取り込み方</label>
+                    <select name="Items[@i].ImportMode">
+                        <option value="@ChannelImportMode.Paste" selected="@(item.ImportMode == ChannelImportMode.Paste)">通知メールを貼り付け</option>
+                        <option value="@ChannelImportMode.Imap" selected="@(item.ImportMode == ChannelImportMode.Imap)">メールボックスから自動（IMAP）</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>外部サイトの枠の閉じ方</label>
+                    <select name="Items[@i].CloseMode">
+                        <option value="@ChannelCloseMode.Manual" selected="@(item.CloseMode == ChannelCloseMode.Manual)">手作業（一覧を見て閉じる）</option>
+                        <option value="@ChannelCloseMode.Simulated" selected="@(item.CloseMode == ChannelCloseMode.Simulated)">自動（デモ）</option>
+                    </select>
+                    <span class="hint">自動で閉じるには、各サービスとの提携が必要です。</span>
+                </div>
+                <div class="field">
+                    <label>手数料の目安（%）</label>
+                    <input type="number" name="Items[@i].CommissionPercent" value="@item.CommissionPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" max="100" step="0.1" />
+                    <span class="hint">ご契約に合わせて入れてください（集計に使います）。</span>
+                </div>
+            </div>
+
+            <details @(item.ImportMode == ChannelImportMode.Imap ? "open" : "")>
+                <summary>メールボックス（IMAP）の設定</summary>
+                <div class="field-row">
+                    <div class="field grow"><label>サーバー</label><input name="Items[@i].ImapHost" value="@item.ImapHost" placeholder="例）imap.example.com" /></div>
+                    <div class="field"><label>ポート</label><input type="number" name="Items[@i].ImapPort" value="@item.ImapPort" /></div>
+                </div>
+                <div class="field-row">
+                    <div class="field grow"><label>ユーザー</label><input name="Items[@i].ImapUser" value="@item.ImapUser" placeholder="例）shop@example.com" /></div>
+                    <div class="field"><label>フォルダ</label><input name="Items[@i].ImapFolder" value="@item.ImapFolder" /></div>
+                    <div class="field grow"><label>送り主に含む文字</label><input name="Items[@i].SenderFilter" value="@item.SenderFilter" placeholder="例）hotpepper" /></div>
+                </div>
+                <p class="hint">
+                    パスワードは画面では入れません。環境変数 <code>Channels__@(item.Source)__ImapPassword</code>（またはユーザーシークレット）で渡してください。
+                    いまは@(Model.HasPassword(item.Source) ? "設定されています" : "設定されていません")。まだ読んでいない通知メールを 5 分ごとに取り込み、既読にします。
+                </p>
+            </details>
+
+            <p class="muted small">
+                最後の取り込み: @(ch.LastImportedAt is { } t ? $"{Fmt.Date(t)} {Fmt.Time(t)}" : "まだありません")
+                @if (ch.LastError is not null) { <span class="error-text">／ エラー（@(ch.LastErrorAt is { } e ? $"{Fmt.Date(e)} {Fmt.Time(e)}" : "")）: @ch.LastError</span> }
+            </p>
+        </section>
+    }
+    <div class="actions">
+        <button type="submit" class="btn btn-primary btn-lg">設定を保存する</button>
+    </div>
+</form>
+
+@foreach (var c in Model.Channels.Where(c => c.Enabled && c.ImportMode == ChannelImportMode.Imap))
+{
+    <form method="post" asp-page-handler="Poll" asp-route-source="@c.Source" class="center">
+        <button type="submit" class="btn btn-ghost btn-sm">@SlotSyncService.ChannelName(c.Source)のメールボックスをいま見に行く</button>
+    </form>
+}

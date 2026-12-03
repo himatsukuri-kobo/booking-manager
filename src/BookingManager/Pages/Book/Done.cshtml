@@ -1,0 +1,53 @@
+@page
+@model BookingManager.Pages.Book.DoneModel
+@inject AvailabilityService Availability
+@{
+    var r = Model.Reservation!;
+    var settings = await Availability.GetSettingsAsync();
+    ViewData["Title"] = "ご予約が完了しました";
+}
+
+<div class="flow">
+    <ol class="steps">
+        <li class="done"><span>1</span>メニュー</li>
+        <li class="done"><span>2</span>日時</li>
+        <li class="done"><span>3</span>お客さま情報</li>
+        <li class="current"><span>4</span>完了</li>
+    </ol>
+
+    <div class="done-head">
+        <div class="done-icon" aria-hidden="true">✓</div>
+        <h1>@ViewData["Title"]</h1>
+        <p>ご予約ありがとうございます。当日お待ちしております。</p>
+        @if (!string.IsNullOrEmpty(r.Email))
+        {
+            <p class="muted small">確認メールを @r.Email にお送りしました。前日にもお知らせをお送りします。</p>
+        }
+        else
+        {
+            <p class="muted small">予約番号を控えておくか、この画面をスクリーンショットで保存しておくと便利です。</p>
+        }
+    </div>
+
+    <div class="summary-card">
+        <dl>
+            <dt>予約番号</dt><dd class="code">@r.Code</dd>
+            <dt>日時</dt><dd><strong class="big">@Fmt.FullDate(r.StartAt) @Fmt.Range(r.StartAt, r.EndAt)</strong></dd>
+            <dt>メニュー</dt><dd>@r.Menu?.Name</dd>
+            @if (r.Staff is not null)
+            {
+                <dt>@settings.StaffLabel</dt><dd><span class="avatar avatar-sm" style="@StaffView.AvatarStyle(r.Staff)" aria-hidden="true">@r.Staff.Initial</span> @r.Staff.Name@(r.StaffRequested ? "（ご指名）" : "")</dd>
+            }
+            <dt>料金</dt><dd>@Fmt.Yen((r.Menu?.Price ?? 0) * r.PartySize)（当日お支払い）</dd>
+            <dt>お名前</dt><dd>@r.CustomerName 様</dd>
+        </dl>
+    </div>
+
+    <div class="info-card">
+        <h2>変更・キャンセルについて</h2>
+        <p>@MailTemplates.DeadlineText(settings)。それより後は、お電話（@settings.Phone）でご連絡ください。</p>
+        <a class="btn btn-ghost" asp-page="/Book/Manage" asp-route-code="@r.Code">予約の確認・変更へ</a>
+    </div>
+
+    <p class="center"><a class="text-link" asp-page="/Index">トップに戻る</a></p>
+</div>

@@ -1,0 +1,15 @@
+bin/
+obj/
+App_Data/
+*.db
+*.db-shm
+*.db-wal
+TestResults/
+node_modules/
+.vs/
+.idea/
+*.user
+
+# macOS
+._*
+.DS_Store

@@ -1,0 +1,112 @@
+@inject AvailabilityService Availability
+@{
+    var settings = await Availability.GetSettingsAsync();
+    var page = ViewContext.RouteData.Values["page"]?.ToString() ?? "";
+    var isAdmin = page.StartsWith("/Admin");
+    var isHome = page == "/Index";
+    var theme = string.IsNullOrEmpty(settings.Theme) ? "yoga" : settings.Theme;
+    string Active(string prefix) => page.StartsWith(prefix) ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>@ViewData["Title"] | @settings.ShopName</title>
+    <link rel="icon" href="/images/@theme/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="@(isAdmin ? "admin" : "public") theme-@theme @(isHome ? "is-home" : "")">
+    @if (isAdmin)
+    {
+        <header class="admin-header">
+            <div class="container header-inner">
+                <a class="admin-brand" asp-page="/Admin/Index">
+                    <img src="/images/@theme/logo.svg" alt="" width="28" height="28" />
+                    <span>予約管理<small>@settings.ShopName</small></span>
+                </a>
+                <div class="admin-header-right">
+                    <a class="small" asp-page="/Index" target="_blank">お客さん向けの画面 ↗</a>
+                    <form method="post" asp-page="/Account/Logout" class="logout">
+                        <button type="submit" class="link-button">ログアウト</button>
+                    </form>
+                </div>
+            </div>
+            <nav class="admin-nav" aria-label="管理メニュー">
+                <div class="container">
+                    <a class="@(page == "/Admin/Index" ? "active" : "")" asp-page="/Admin/Index">ホーム</a>
+                    <a class="@Active("/Admin/Calendar")" asp-page="/Admin/Calendar">カレンダー</a>
+                    <a class="@Active("/Admin/Reservations")" asp-page="/Admin/Reservations">予約一覧</a>
+                    <a class="@Active("/Admin/NewReservation")" asp-page="/Admin/NewReservation">＋ 予約を入れる</a>
+                    <a class="@Active("/Admin/Mails")" asp-page="/Admin/Mails">メール</a>
+                    <a class="@Active("/Admin/Channels")" asp-page="/Admin/Channels/Index">外部サイト連携</a>
+                    <a class="@Active("/Admin/Report")" asp-page="/Admin/Report">集計</a>
+                    <a class="@Active("/Admin/Staffs")" asp-page="/Admin/Staffs/Index">@settings.StaffLabel</a>
+                    <a class="@Active("/Admin/Menus")" asp-page="/Admin/Menus/Index">メニュー</a>
+                    <a class="@Active("/Admin/Settings")" asp-page="/Admin/Settings">営業時間・設定</a>
+                </div>
+            </nav>
+        </header>
+    }
+    else
+    {
+        <header class="site-header">
+            <div class="container header-inner">
+                <a class="brand" asp-page="/Index">
+                    <img src="/images/@theme/logo.svg" alt="" width="36" height="36" />
+                    <span>@settings.ShopName</span>
+                </a>
+                <nav class="site-nav" aria-label="サイト内">
+                    <a href="/#menu">メニュー</a>
+                    <a href="/#staff">@settings.StaffLabel</a>
+                    <a href="/#access">アクセス</a>
+                    <a asp-page="/Book/Manage">予約の確認・変更</a>
+                </nav>
+                <a class="header-cta" asp-page="/Book/Index">予約する</a>
+            </div>
+        </header>
+    }
+
+    <main class="@(isHome ? "" : "container")" role="main">
+        @if (TempData["Message"] is string message)
+        {
+            <div class="@(isHome ? "container" : "")"><div class="alert alert-success" role="status">@message</div></div>
+        }
+        @RenderBody()
+    </main>
+
+    @if (isAdmin)
+    {
+        <footer class="admin-footer"><div class="container"><p class="credit">予約管理ツール デモ ／ 制作: ひまつくり工房</p></div></footer>
+    }
+    else
+    {
+        <footer class="site-footer">
+            <div class="container footer-inner">
+                <div class="footer-shop">
+                    <img src="/images/@theme/logo.svg" alt="" width="32" height="32" />
+                    <div>
+                        <strong>@settings.ShopName</strong>
+                        <div class="small">@settings.Address</div>
+                        @if (!string.IsNullOrEmpty(settings.Phone)) { <div class="small">TEL @settings.Phone</div> }
+                    </div>
+                </div>
+                <nav class="footer-links small">
+                    <a asp-page="/Book/Index">ご予約</a>
+                    <a asp-page="/Book/Manage">予約の確認・変更</a>
+                    <a asp-page="/Credits">写真の出典</a>
+                    <a asp-page="/Admin/Index">お店の方はこちら</a>
+                </nav>
+            </div>
+            <p class="credit">このサイトは予約管理ツールのデモです（お店・住所・電話番号は架空です）。制作: ひまつくり工房</p>
+        </footer>
+        @if (isHome)
+        {
+            <div class="mobile-cta"><a class="btn btn-primary btn-lg" asp-page="/Book/Index">空き時間を見て予約する</a></div>
+        }
+    }
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

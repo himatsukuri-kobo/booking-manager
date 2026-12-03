@@ -1,0 +1,15 @@
+@page
+@model ErrorModel
+@{
+    ViewData["Title"] = "エラー";
+}
+
+<div class="narrow center">
+    <h1>申し訳ありません。エラーが起きました</h1>
+    <p>時間をおいて、もう一度お試しください。</p>
+    @if (Model.ShowRequestId)
+    {
+        <p class="muted small">エラー番号: <code>@Model.RequestId</code></p>
+    }
+    <p><a class="btn btn-ghost" asp-page="/Index">トップに戻る</a></p>
+</div>
